@@ -32,11 +32,11 @@ Esta entrega contempla integralmente o **front-end do Módulo Marítimo (Lineup 
 
 ### 3. Telas Complementares do Módulo Marítimo e Sistema
 - **Cadastro e Gestão de Berços (`PortBerthsScreen`):** listagem, busca e CRUD em memória dos 60 berços oficiais (Margem Direita / Santos e Margem Esquerda / Guarujá).
-- **Catálogo de Perfis de Carga (`PortCargosScreen`):** CRUD de 15 perfis de mercadorias (`CRG-01` a `CRG-15`) com taxas nominais em t/dia.
-- **Catálogo de Navios & IMO (`PortShipsScreen`):** busca e CRUD de 30 embarcações mercantes com validação de IMO único.
+- **Catálogo de Perfis de Carga (`PortCargosScreen`):** busca e CRUD de 15 perfis de mercadorias (`CRG-01` a `CRG-15`) com taxas nominais em t/dia e a lista de berços/píeres compatíveis por categoria.
+- **Catálogo de Navios & IMO (`PortShipsScreen`):** busca e CRUD de 30 embarcações mercantes com validação de IMO único no formato `IMO-` + 7 dígitos.
 - **Tábua de Marés e Restrições (`PortTidesScreen`):** visualização dos 30 dias com alturas mínima/máxima consolidadas de **48 medições diárias (30 em 30 minutos = 1.440 leituras/mês)** e gráfico diário expansível em `Canvas`.
 - **Programação de Atracações (`PortArrivalsScreen`):** lista consolidada e pesquisável de todas as atracações nos 60 berços, sincronizada reativamente com o `LineupScreen`.
-- **Configurações & Modo Mockado (`SettingsScreen`):** alternância entre **Modo Escuro (`Navy Dark`)** e **Modo Claro**, botão para restaurar os dados mocados iniciais e pré-configuração de URL REST de referência para a etapa futura de integração com o backend.
+- **Configurações & Modo Mockado (`SettingsScreen`):** alternância entre **Modo Escuro (`Navy Dark`)** e **Modo Claro**, botão para restaurar os dados mocados iniciais, endereço da API REST persistido e botão **Testar Conexão** (qualquer resposta HTTP conta como servidor acessível). O menu lateral mostra o indicador de estado da API; os cadastros continuam mocados em memória.
 
 ---
 

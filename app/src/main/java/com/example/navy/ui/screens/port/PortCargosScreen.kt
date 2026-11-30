@@ -22,8 +22,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -48,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.navy.data.model.Berth
 import com.example.navy.data.model.CargoCategory
 import com.example.navy.data.model.PortCargoCatalogItem
 import com.example.navy.ui.components.ConfirmDeleteDialog
@@ -57,6 +60,7 @@ import java.util.Locale
 @Composable
 fun PortCargosScreen(
     cargos: List<PortCargoCatalogItem>,
+    berths: List<Berth>,
     onSaveCargo: (PortCargoCatalogItem, String?) -> Unit,
     onDeleteCargo: (String) -> Unit
 ) {
@@ -64,6 +68,20 @@ fun PortCargosScreen(
     var showForm by remember { mutableStateOf(false) }
     var deletingCargo by remember { mutableStateOf<PortCargoCatalogItem?>(null) }
     val numFmt = remember { NumberFormat.getIntegerInstance(Locale("pt", "BR")) }
+    var search by remember { mutableStateOf("") }
+
+    // `cargos` é uma SnapshotStateList mutada no lugar: toList() garante o recálculo após o CRUD.
+    val snapshot = cargos.toList()
+    val filtered = remember(snapshot, search) {
+        val q = search.trim().lowercase()
+        if (q.isEmpty()) snapshot
+        else snapshot.filter {
+            it.productCode.lowercase().contains(q) ||
+                it.name.lowercase().contains(q) ||
+                it.operationType.lowercase().contains(q) ||
+                it.category.displayName.lowercase().contains(q)
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -101,7 +119,28 @@ fun PortCargosScreen(
             }
         }
 
-        items(cargos, key = { it.productCode }) { item ->
+        item {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = { Text("Buscar por código, mercadoria, operação ou categoria...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (search.isNotEmpty()) {
+                        IconButton(onClick = { search = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Limpar")
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        items(filtered, key = { it.productCode }) { item ->
+            val compatibleBerths = berths.filter { it.category == item.category }
+
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
@@ -136,6 +175,19 @@ fun PortCargosScreen(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = item.category.color
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Berços/Píeres compatíveis: ${compatibleBerths.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (compatibleBerths.isNotEmpty()) {
+                            Text(
+                                text = compatibleBerths.joinToString(" • ") { it.name },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

@@ -6,7 +6,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.navy.data.local.InMemoryServerSettingsStore
 import com.example.navy.data.local.SantosPortDefaultData
+import com.example.navy.data.local.ServerSettingsStore
 import com.example.navy.data.model.ArrivalEntry
 import com.example.navy.data.model.Berth
 import com.example.navy.data.model.CargoCategory
@@ -14,14 +17,23 @@ import com.example.navy.data.model.PortCargoCatalogItem
 import com.example.navy.data.model.RegisteredVessel
 import com.example.navy.data.model.ShipSchedule
 import com.example.navy.data.model.TideTable
+import com.example.navy.data.remote.ApiConnectionState
+import com.example.navy.data.remote.ConnectionTester
+import com.example.navy.data.remote.HttpConnectionTester
+import com.example.navy.data.remote.normalizeBaseUrl
 import com.example.navy.ui.navigation.Screen
 import java.util.UUID
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * ViewModel principal responsável pelo estado reativo do módulo de Lineup Marítimo
  * operando integralmente com dados mocados em memória nesta primeira entrega.
  */
-class MainViewModel : ViewModel() {
+class MainViewModel(
+    private val settingsStore: ServerSettingsStore = InMemoryServerSettingsStore(),
+    private val connectionTester: ConnectionTester = HttpConnectionTester()
+) : ViewModel() {
 
     var currentScreen by mutableStateOf<Screen>(Screen.Lineup)
         private set
@@ -32,8 +44,13 @@ class MainViewModel : ViewModel() {
     var isMockMode by mutableStateOf(true)
         private set
 
-    var mockServerUrl by mutableStateOf("http://10.0.2.2:8080")
+    var serverBaseUrl by mutableStateOf(settingsStore.loadBaseUrl() ?: DEFAULT_BASE_URL)
         private set
+
+    var apiConnectionState by mutableStateOf<ApiConnectionState>(ApiConnectionState.NotTested)
+        private set
+
+    private var connectionJob: Job? = null
 
     var searchQuery by mutableStateOf("")
         private set
@@ -87,9 +104,44 @@ class MainViewModel : ViewModel() {
         isDarkTheme = enabled
     }
 
-    fun updateMockServerUrl(url: String) {
-        mockServerUrl = url.trim().ifEmpty { "http://10.0.2.2:8080" }
-        snackbarMessage = "URL de referência salva para próxima entrega: $mockServerUrl"
+    /** RF002 — Valida e persiste o endereço da API REST. */
+    fun saveServerUrl(raw: String): Result<String> =
+        normalizeBaseUrl(raw)
+            .onSuccess { url ->
+                applyServerUrl(url)
+                snackbarMessage = "Endereço da API salvo: $url"
+            }
+            .onFailure { snackbarMessage = it.message }
+
+    /** RF002 — Salva o endereço e testa se o servidor responde. */
+    fun testConnection(raw: String = serverBaseUrl, announce: Boolean = true) {
+        val url = normalizeBaseUrl(raw).getOrElse {
+            snackbarMessage = it.message
+            return
+        }
+        applyServerUrl(url)
+        connectionJob?.cancel()
+        apiConnectionState = ApiConnectionState.Testing
+        connectionJob = viewModelScope.launch {
+            val result = connectionTester.test(url)
+            apiConnectionState = result
+            if (announce) {
+                snackbarMessage = when (result) {
+                    is ApiConnectionState.Online -> "Conexão OK: HTTP ${result.httpCode} em ${result.latencyMs} ms."
+                    is ApiConnectionState.Offline -> "Falha na conexão: ${result.reason}."
+                    else -> null
+                }
+            }
+        }
+    }
+
+    private fun applyServerUrl(url: String) {
+        if (url != serverBaseUrl) {
+            connectionJob?.cancel()
+            apiConnectionState = ApiConnectionState.NotTested
+            serverBaseUrl = url
+        }
+        settingsStore.saveBaseUrl(url)
     }
 
     fun updateSearchQuery(query: String) {
@@ -260,8 +312,8 @@ class MainViewModel : ViewModel() {
     // --- CRUD de Navios / IMO (RF007) ---
     fun addOrUpdateVessel(vessel: RegisteredVessel, originalImo: String? = null): Result<String> {
         val normalizedImo = vessel.imoCode.trim().uppercase()
-        if (!normalizedImo.startsWith("IMO-")) {
-            return Result.failure(IllegalArgumentException("RN007: O código deve seguir o padrão IMO-xxxxxxx."))
+        if (!IMO_PATTERN.matches(normalizedImo)) {
+            return Result.failure(IllegalArgumentException("RN007: O código deve seguir o padrão IMO-xxxxxxx (7 dígitos)."))
         }
         val duplicate = vessels.any { it.imoCode.equals(normalizedImo, ignoreCase = true) && !it.imoCode.equals(originalImo, ignoreCase = true) }
         if (duplicate) {
@@ -305,5 +357,7 @@ class MainViewModel : ViewModel() {
 
     companion object {
         const val PAGE_SIZE = 5
+        const val DEFAULT_BASE_URL = "http://10.0.2.2:8080"
+        private val IMO_PATTERN = Regex("IMO-\\d{7}")
     }
 }

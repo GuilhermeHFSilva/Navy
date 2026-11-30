@@ -2,7 +2,6 @@ package com.example.navy.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,10 +9,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,20 +32,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.navy.data.remote.ApiConnectionState
 import com.example.navy.ui.navigation.Screen
-import com.example.navy.ui.theme.MockBadgeAmber
 
 @Composable
 fun AppDrawerContent(
     currentScreen: Screen,
     berthsCount: Int,
     arrivalsCount: Int,
+    apiConnectionState: ApiConnectionState,
     onSelectScreen: (Screen) -> Unit
 ) {
     val portItems = listOf(
@@ -126,30 +122,17 @@ fun AppDrawerContent(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Pílula de Status Mockado (RF001 adaptado para entrega front-end mockada)
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MockBadgeAmber.copy(alpha = 0.16f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(MockBadgeAmber)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Dados Mocados (Modo Teste)",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MockBadgeAmber
-                        )
-                    }
-                }
+                // RF001 — Indicador de API; o toque abre as Configurações
+                ApiStatusIndicator(
+                    state = apiConnectionState,
+                    onClick = { onSelectScreen(Screen.Settings) }
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Fonte de dados: mocados em memória",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -210,7 +193,7 @@ fun AppDrawerContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "• Ferrovia FIPS & Pera\n• Rodovia 180 Docas & API REST",
+                text = "• Ferrovia FIPS & Pera\n• Rodovia 180 Docas",
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)

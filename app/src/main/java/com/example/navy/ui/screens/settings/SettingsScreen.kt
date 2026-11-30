@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Refresh
@@ -35,21 +36,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.navy.data.remote.ApiConnectionState
+import com.example.navy.data.remote.normalizeBaseUrl
+import com.example.navy.ui.components.ApiStatusIndicator
 import com.example.navy.ui.theme.MockBadgeAmber
 
 @Composable
 fun SettingsScreen(
     isDarkTheme: Boolean,
-    mockServerUrl: String,
+    serverBaseUrl: String,
+    apiConnectionState: ApiConnectionState,
     berthsCount: Int,
     arrivalsCount: Int,
     vesselsCount: Int,
     onToggleDarkTheme: (Boolean) -> Unit,
-    onSaveServerUrl: (String) -> Unit,
+    onSaveServerUrl: (String) -> Result<String>,
+    onTestConnection: (String) -> Unit,
     onReloadMockData: () -> Unit
 ) {
-    var urlInput by remember(mockServerUrl) { mutableStateOf(mockServerUrl) }
+    var urlInput by remember(serverBaseUrl) { mutableStateOf(serverBaseUrl) }
+    val urlError = normalizeBaseUrl(urlInput).exceptionOrNull()?.message
 
     LazyColumn(
         modifier = Modifier
@@ -132,7 +140,7 @@ fun SettingsScreen(
                         color = MockBadgeAmber.copy(alpha = 0.16f)
                     ) {
                         Text(
-                            text = "Operando com Dados Mocados (Sem Backend REST nesta entrega)",
+                            text = "Dados operacionais mocados em memória",
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
@@ -161,7 +169,7 @@ fun SettingsScreen(
             }
         }
 
-        // Pré-configuração para próxima entrega (Integração LineupBackend)
+        // RF002 — Endereço da API REST e teste de conexão
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -172,12 +180,12 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Endereço da API REST (Próxima Entrega)",
+                        text = "Endereço da API REST",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Pré-configuração de referência para futura conexão ao LineupBackend (Spring Boot porta 8080).",
+                        text = "Usado para configuração e teste de conexão; os cadastros continuam locais.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -187,6 +195,9 @@ fun SettingsScreen(
                         onValueChange = { urlInput = it },
                         label = { Text("URL Base") },
                         singleLine = true,
+                        isError = urlError != null,
+                        supportingText = urlError?.let { { Text(it) } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -207,12 +218,35 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(2.dp))
 
-                    OutlinedButton(
-                        onClick = { onSaveServerUrl(urlInput) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Salvar URL de Referência")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { onSaveServerUrl(urlInput) },
+                            enabled = urlError == null,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Salvar")
+                        }
+                        Button(
+                            onClick = { onTestConnection(urlInput) },
+                            enabled = urlError == null && apiConnectionState != ApiConnectionState.Testing,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Testar Conexão")
+                        }
                     }
+
+                    ApiStatusIndicator(state = apiConnectionState)
+                    Text(
+                        text = when (apiConnectionState) {
+                            ApiConnectionState.NotTested -> "Endereço salvo: $serverBaseUrl"
+                            ApiConnectionState.Testing -> "Testando $serverBaseUrl"
+                            is ApiConnectionState.Online ->
+                                "$serverBaseUrl respondeu HTTP ${apiConnectionState.httpCode} em ${apiConnectionState.latencyMs} ms"
+                            is ApiConnectionState.Offline -> "$serverBaseUrl: ${apiConnectionState.reason}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

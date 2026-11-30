@@ -32,6 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.navy.data.local.SharedPreferencesServerSettingsStore
+import com.example.navy.data.remote.ApiConnectionState
 import com.example.navy.ui.MainViewModel
 import com.example.navy.ui.components.AppDrawerContent
 import com.example.navy.ui.navigation.Screen
@@ -50,7 +54,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val viewModel: MainViewModel = viewModel()
+            val viewModel: MainViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer { MainViewModel(SharedPreferencesServerSettingsStore(applicationContext)) }
+                }
+            )
             NavyTheme(darkTheme = viewModel.isDarkTheme) {
                 NavyLineupApp(viewModel = viewModel)
             }
@@ -64,6 +72,13 @@ fun NavyLineupApp(viewModel: MainViewModel) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Teste inicial para o indicador abrir com o estado real; não repete na recriação da Activity.
+    LaunchedEffect(Unit) {
+        if (viewModel.apiConnectionState == ApiConnectionState.NotTested) {
+            viewModel.testConnection(announce = false)
+        }
+    }
 
     val message = viewModel.snackbarMessage
     LaunchedEffect(message) {
@@ -80,6 +95,7 @@ fun NavyLineupApp(viewModel: MainViewModel) {
                 currentScreen = viewModel.currentScreen,
                 berthsCount = viewModel.berths.size,
                 arrivalsCount = viewModel.allArrivals.size,
+                apiConnectionState = viewModel.apiConnectionState,
                 onSelectScreen = { screen ->
                     viewModel.navigateTo(screen)
                     scope.launch { drawerState.close() }
@@ -162,6 +178,7 @@ fun NavyLineupApp(viewModel: MainViewModel) {
 
                     Screen.PortCargos -> PortCargosScreen(
                         cargos = viewModel.portCargos,
+                        berths = viewModel.berths,
                         onSaveCargo = viewModel::addOrUpdatePortCargo,
                         onDeleteCargo = viewModel::deletePortCargo
                     )
@@ -189,12 +206,14 @@ fun NavyLineupApp(viewModel: MainViewModel) {
 
                     Screen.Settings -> SettingsScreen(
                         isDarkTheme = viewModel.isDarkTheme,
-                        mockServerUrl = viewModel.mockServerUrl,
+                        serverBaseUrl = viewModel.serverBaseUrl,
+                        apiConnectionState = viewModel.apiConnectionState,
                         berthsCount = viewModel.berths.size,
                         arrivalsCount = viewModel.allArrivals.size,
                         vesselsCount = viewModel.vessels.size,
                         onToggleDarkTheme = viewModel::toggleDarkTheme,
-                        onSaveServerUrl = viewModel::updateMockServerUrl,
+                        onSaveServerUrl = viewModel::saveServerUrl,
+                        onTestConnection = { viewModel.testConnection(it) },
                         onReloadMockData = { viewModel.loadMockData(showFeedback = true) }
                     )
                 }
