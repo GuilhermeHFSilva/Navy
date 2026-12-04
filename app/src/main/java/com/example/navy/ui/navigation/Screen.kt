@@ -1,7 +1,7 @@
 package com.example.navy.ui.navigation
 
 /**
- * Rotas das telas do Módulo Marítimo (Lineup de Navios) e Configurações (RNF012).
+ * Rotas das telas dos Módulos Marítimo (Lineup de Navios), Ferroviário (FIPS) e Configurações (RNF012).
  */
 sealed class Screen(
     val route: String,
@@ -42,6 +42,43 @@ sealed class Screen(
         route = "port_arrivals",
         title = "Programação de Atracações",
         group = "Porto de Santos • PORTOS"
+    )
+
+    // --- Módulo Ferroviário (RF010..RF016) ---
+    data object RailPera : Screen(
+        route = "rail_pera",
+        title = "Pera Ferroviária FIPS e Grade Horária",
+        group = "Porto de Santos • FERROVIA"
+    )
+
+    data object RailBranches : Screen(
+        route = "rail_branches",
+        title = "Moegas Subterrâneas e Chaves AMV",
+        group = "Porto de Santos • FERROVIA"
+    )
+
+    data object RailAxes : Screen(
+        route = "rail_axes",
+        title = "Eixos da Serra e Pátios de Triagem",
+        group = "Porto de Santos • FERROVIA"
+    )
+
+    data object RailLocomotives : Screen(
+        route = "rail_locomotives",
+        title = "Cadastro e Gestão de Locomotivas",
+        group = "Porto de Santos • FERROVIA"
+    )
+
+    data object RailAllocation : Screen(
+        route = "rail_allocation",
+        title = "Alocação de Vagões em Composições",
+        group = "Porto de Santos • FERROVIA"
+    )
+
+    data object RailArrivals : Screen(
+        route = "rail_arrivals",
+        title = "Programação de Chegada de Locomotivas",
+        group = "Porto de Santos • FERROVIA"
     )
 
     data object Settings : Screen(

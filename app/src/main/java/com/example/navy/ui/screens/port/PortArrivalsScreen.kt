@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,6 +26,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +48,7 @@ import com.example.navy.data.model.ArrivalEntry
 import com.example.navy.data.model.Berth
 import com.example.navy.data.model.RegisteredVessel
 import com.example.navy.data.model.ShipSchedule
+import com.example.navy.data.model.ShipStatus
 import com.example.navy.data.model.TideTable
 import com.example.navy.ui.components.ConfirmDeleteDialog
 import com.example.navy.ui.components.ShipMooringDialog
@@ -61,22 +65,29 @@ fun PortArrivalsScreen(
     onDeleteShip: (String, String) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
+    // RF009 — Filtro por status normatizado (RN005); null = todos
+    var statusFilter by remember { mutableStateOf<ShipStatus?>(null) }
     var showMooringDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<ArrivalEntry?>(null) }
     var deletingEntry by remember { mutableStateOf<ArrivalEntry?>(null) }
     val numFmt = remember { NumberFormat.getIntegerInstance(Locale("pt", "BR")) }
 
-    val filtered = remember(arrivals, search) {
+    val filtered = remember(arrivals, search, statusFilter) {
         val q = search.trim().lowercase()
-        if (q.isEmpty()) arrivals
-        else arrivals.filter {
-            it.schedule.shipName.lowercase().contains(q) ||
+        arrivals.filter {
+            val matchesStatus = statusFilter == null || it.schedule.status == statusFilter
+            val matchesQuery = q.isEmpty() ||
+                it.schedule.shipName.lowercase().contains(q) ||
                 it.schedule.imoCode.lowercase().contains(q) ||
                 it.berth.name.lowercase().contains(q) ||
                 it.schedule.dischargeCargo.lowercase().contains(q) ||
                 it.schedule.loadCargo.lowercase().contains(q)
+            matchesStatus && matchesQuery
         }
     }
+    // KPIs consolidados da programação filtrada
+    val totalTonnage = filtered.sumOf { it.schedule.tonnage.toLong() }
+    val totalShipDays = filtered.sumOf { it.schedule.durationDays }
 
     LazyColumn(
         modifier = Modifier
@@ -131,6 +142,54 @@ fun PortArrivalsScreen(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+
+        // KPIs da programação (reagem à busca e ao filtro de status)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ArrivalKpi("Atracações", "${filtered.size}", Modifier.weight(1f))
+                ArrivalKpi("Toneladas", numFmt.format(totalTonnage), Modifier.weight(1f))
+                ArrivalKpi("Navio-dias", "$totalShipDays", Modifier.weight(1f))
+            }
+        }
+
+        // Filtro por status normatizado (RN005)
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    FilterChip(
+                        selected = statusFilter == null,
+                        onClick = { statusFilter = null },
+                        label = { Text("Todos (${arrivals.size})") }
+                    )
+                }
+                items(ShipStatus.entries) { status ->
+                    val count = arrivals.count { it.schedule.status == status }
+                    FilterChip(
+                        selected = statusFilter == status,
+                        onClick = { statusFilter = if (statusFilter == status) null else status },
+                        label = { Text("${status.label} ($count)") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = status.color.copy(alpha = 0.22f),
+                            selectedLabelColor = status.color
+                        )
+                    )
+                }
+            }
+        }
+
+        if (filtered.isEmpty()) {
+            item {
+                Text(
+                    text = "Nenhuma atracação encontrada para os filtros atuais.",
+                    modifier = Modifier.padding(vertical = 24.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         items(filtered, key = { it.schedule.id }) { entry ->
@@ -232,5 +291,30 @@ fun PortArrivalsScreen(
             },
             onDismiss = { deletingEntry = null }
         )
+    }
+}
+
+/** Cartão compacto de indicador (KPI) da Programação Geral de Atracações. */
+@Composable
+private fun ArrivalKpi(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }

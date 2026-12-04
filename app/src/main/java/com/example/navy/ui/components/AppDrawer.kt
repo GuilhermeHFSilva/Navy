@@ -14,7 +14,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AltRoute
 import androidx.compose.material.icons.filled.Anchor
+import androidx.compose.material.icons.filled.Commute
+import androidx.compose.material.icons.filled.Loop
+import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.Inventory2
@@ -44,6 +50,9 @@ fun AppDrawerContent(
     currentScreen: Screen,
     berthsCount: Int,
     arrivalsCount: Int,
+    locomotivesCount: Int,
+    compositionsCount: Int,
+    locomotiveArrivalsCount: Int,
     apiConnectionState: ApiConnectionState,
     onSelectScreen: (Screen) -> Unit
 ) {
@@ -54,6 +63,15 @@ fun AppDrawerContent(
         DrawerNavItem(Screen.PortShips, "Navios", Icons.Default.DirectionsBoat, null),
         DrawerNavItem(Screen.PortTides, "Marés", Icons.Default.Water, "30 min"),
         DrawerNavItem(Screen.PortArrivals, "Atracações", Icons.Default.Schedule, "$arrivalsCount")
+    )
+    // Módulo Ferroviário (RF010..RF016)
+    val railItems = listOf(
+        DrawerNavItem(Screen.RailPera, "Pera FIPS (Grade Horária)", Icons.Default.Loop, "24 h"),
+        DrawerNavItem(Screen.RailBranches, "Moegas e AMVs", Icons.Default.AltRoute, null),
+        DrawerNavItem(Screen.RailAxes, "Eixos da Serra e Pátios", Icons.Default.Terrain, null),
+        DrawerNavItem(Screen.RailLocomotives, "Locomotivas", Icons.Default.Train, "$locomotivesCount"),
+        DrawerNavItem(Screen.RailAllocation, "Composições e Vagões", Icons.Default.ViewModule, "$compositionsCount"),
+        DrawerNavItem(Screen.RailArrivals, "Chegada de Locomotivas", Icons.Default.Commute, "$locomotiveArrivalsCount")
     )
 
     ModalDrawerSheet(
@@ -115,7 +133,7 @@ fun AppDrawerContent(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Módulo Marítimo • Lineup de Navios",
+                    text = "Módulos Marítimo e Ferroviário",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -146,37 +164,19 @@ fun AppDrawerContent(
             )
 
             portItems.forEach { item ->
-                val selected = currentScreen == item.screen
-                NavigationDrawerItem(
-                    icon = { Icon(item.icon, contentDescription = item.label) },
-                    label = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(item.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
-                            if (item.badge != null) {
-                                Text(
-                                    text = item.badge,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    },
-                    selected = selected,
-                    onClick = { onSelectScreen(item.screen) },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-                    colors = NavigationDrawerItemDefaults.colors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        unselectedContainerColor = Color.Transparent,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurface
-                    )
-                )
+                DrawerItemRow(item = item, selected = currentScreen == item.screen, onSelectScreen = onSelectScreen)
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "FERROVIA • FIPS & SERRA",
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            railItems.forEach { item ->
+                DrawerItemRow(item = item, selected = currentScreen == item.screen, onSelectScreen = onSelectScreen)
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -193,7 +193,7 @@ fun AppDrawerContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "• Ferrovia FIPS & Pera\n• Rodovia 180 Docas",
+                text = "• Rodovia 180 Docas",
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
@@ -219,6 +219,45 @@ fun AppDrawerContent(
             )
         }
     }
+}
+
+/** Item de navegação da gaveta com badge opcional à direita. */
+@Composable
+private fun DrawerItemRow(
+    item: DrawerNavItem,
+    selected: Boolean,
+    onSelectScreen: (Screen) -> Unit
+) {
+    NavigationDrawerItem(
+        icon = { Icon(item.icon, contentDescription = item.label) },
+        label = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(item.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                if (item.badge != null) {
+                    Text(
+                        text = item.badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        selected = selected,
+        onClick = { onSelectScreen(item.screen) },
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+            selectedIconColor = MaterialTheme.colorScheme.primary,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            unselectedContainerColor = Color.Transparent,
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurface
+        )
+    )
 }
 
 private data class DrawerNavItem(

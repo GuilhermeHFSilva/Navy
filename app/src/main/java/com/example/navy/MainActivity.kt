@@ -37,6 +37,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.navy.data.local.SharedPreferencesServerSettingsStore
 import com.example.navy.data.remote.ApiConnectionState
 import com.example.navy.ui.MainViewModel
+import com.example.navy.ui.RailViewModel
 import com.example.navy.ui.components.AppDrawerContent
 import com.example.navy.ui.navigation.Screen
 import com.example.navy.ui.screens.port.LineupScreen
@@ -45,6 +46,12 @@ import com.example.navy.ui.screens.port.PortBerthsScreen
 import com.example.navy.ui.screens.port.PortCargosScreen
 import com.example.navy.ui.screens.port.PortShipsScreen
 import com.example.navy.ui.screens.port.PortTidesScreen
+import com.example.navy.ui.screens.rail.RailAllocationScreen
+import com.example.navy.ui.screens.rail.RailArrivalsScreen
+import com.example.navy.ui.screens.rail.RailAxesScreen
+import com.example.navy.ui.screens.rail.RailBranchesScreen
+import com.example.navy.ui.screens.rail.RailLocomotivesScreen
+import com.example.navy.ui.screens.rail.RailPeraScreen
 import com.example.navy.ui.screens.settings.SettingsScreen
 import com.example.navy.ui.theme.NavyTheme
 import kotlinx.coroutines.launch
@@ -59,8 +66,10 @@ class MainActivity : ComponentActivity() {
                     initializer { MainViewModel(SharedPreferencesServerSettingsStore(applicationContext)) }
                 }
             )
+            // Módulo Ferroviário com estado próprio (construtor sem argumentos)
+            val railViewModel: RailViewModel = viewModel()
             NavyTheme(darkTheme = viewModel.isDarkTheme) {
-                NavyLineupApp(viewModel = viewModel)
+                NavyLineupApp(viewModel = viewModel, railViewModel = railViewModel)
             }
         }
     }
@@ -68,7 +77,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NavyLineupApp(viewModel: MainViewModel) {
+fun NavyLineupApp(viewModel: MainViewModel, railViewModel: RailViewModel) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -88,6 +97,21 @@ fun NavyLineupApp(viewModel: MainViewModel) {
         }
     }
 
+    // Mensagens do Módulo Ferroviário compartilham o mesmo SnackbarHost
+    val railMessage = railViewModel.snackbarMessage
+    LaunchedEffect(railMessage) {
+        if (railMessage != null) {
+            snackbarHostState.showSnackbar(railMessage)
+            railViewModel.clearSnackbar()
+        }
+    }
+
+    // Recarrega as duas massas mocadas (marítima e ferroviária)
+    val reloadAllMockData = {
+        viewModel.loadMockData(showFeedback = true)
+        railViewModel.loadMockData(showFeedback = false)
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -95,6 +119,9 @@ fun NavyLineupApp(viewModel: MainViewModel) {
                 currentScreen = viewModel.currentScreen,
                 berthsCount = viewModel.berths.size,
                 arrivalsCount = viewModel.allArrivals.size,
+                locomotivesCount = railViewModel.locomotives.size,
+                compositionsCount = railViewModel.compositions.size,
+                locomotiveArrivalsCount = railViewModel.locomotiveArrivals.size,
                 apiConnectionState = viewModel.apiConnectionState,
                 onSelectScreen = { screen ->
                     viewModel.navigateTo(screen)
@@ -137,7 +164,7 @@ fun NavyLineupApp(viewModel: MainViewModel) {
                         }
                     },
                     actions = {
-                        IconButton(onClick = { viewModel.loadMockData(showFeedback = true) }) {
+                        IconButton(onClick = reloadAllMockData) {
                             Icon(Icons.Default.Refresh, contentDescription = "Recarregar dados mocados")
                         }
                     }
@@ -204,6 +231,71 @@ fun NavyLineupApp(viewModel: MainViewModel) {
                         onDeleteShip = viewModel::deleteShip
                     )
 
+                    // --- Módulo Ferroviário (RF010..RF016) ---
+                    Screen.RailPera -> RailPeraScreen(
+                        slots = railViewModel.peraSlots,
+                        hoppers = railViewModel.hoppers,
+                        switches = railViewModel.switches,
+                        compositions = railViewModel.compositions,
+                        onSaveSlot = railViewModel::savePeraSlot,
+                        onDeleteSlot = railViewModel::deletePeraSlot,
+                        onNavigateToBranches = { viewModel.navigateTo(Screen.RailBranches) }
+                    )
+
+                    Screen.RailBranches -> RailBranchesScreen(
+                        hoppers = railViewModel.hoppers,
+                        switches = railViewModel.switches,
+                        slots = railViewModel.peraSlots,
+                        onToggleSwitch = railViewModel::toggleSwitch,
+                        onSetSwitchLock = railViewModel::setSwitchLock,
+                        onSetHopperStatus = railViewModel::setHopperStatus,
+                        onShowFeedback = railViewModel::postFeedback
+                    )
+
+                    Screen.RailAxes -> RailAxesScreen(
+                        axes = railViewModel.axes,
+                        yards = railViewModel.yards,
+                        arrivals = railViewModel.locomotiveArrivals,
+                        onCycleAxisStatus = railViewModel::cycleAxisStatus,
+                        onAdjustYardWagons = railViewModel::adjustYardWagons,
+                        onShowFeedback = railViewModel::postFeedback
+                    )
+
+                    Screen.RailLocomotives -> RailLocomotivesScreen(
+                        locomotives = railViewModel.locomotives,
+                        compositions = railViewModel.compositions,
+                        arrivals = railViewModel.locomotiveArrivals,
+                        onSaveLocomotive = railViewModel::saveLocomotive,
+                        onDeleteLocomotive = railViewModel::deleteLocomotive
+                    )
+
+                    Screen.RailAllocation -> RailAllocationScreen(
+                        compositions = railViewModel.compositions,
+                        wagons = railViewModel.wagons,
+                        locomotives = railViewModel.locomotives,
+                        axes = railViewModel.axes,
+                        hoppers = railViewModel.hoppers,
+                        availableWagonsFor = railViewModel::availableWagonsFor,
+                        onSaveComposition = railViewModel::saveComposition,
+                        onDeleteComposition = railViewModel::deleteComposition,
+                        onAllocateWagon = railViewModel::allocateWagon,
+                        onReleaseWagon = railViewModel::releaseWagon,
+                        onSaveWagon = railViewModel::saveWagon,
+                        onInspectWagon = railViewModel::inspectWagon,
+                        onDeleteWagon = railViewModel::deleteWagon,
+                        onShowFeedback = railViewModel::postFeedback
+                    )
+
+                    Screen.RailArrivals -> RailArrivalsScreen(
+                        arrivals = railViewModel.locomotiveArrivals,
+                        locomotives = railViewModel.locomotives,
+                        compositions = railViewModel.compositions,
+                        yards = railViewModel.yards,
+                        onSaveArrival = railViewModel::saveLocomotiveArrival,
+                        onUpdateStatus = railViewModel::updateArrivalStatus,
+                        onDeleteArrival = railViewModel::deleteLocomotiveArrival
+                    )
+
                     Screen.Settings -> SettingsScreen(
                         isDarkTheme = viewModel.isDarkTheme,
                         serverBaseUrl = viewModel.serverBaseUrl,
@@ -214,7 +306,7 @@ fun NavyLineupApp(viewModel: MainViewModel) {
                         onToggleDarkTheme = viewModel::toggleDarkTheme,
                         onSaveServerUrl = viewModel::saveServerUrl,
                         onTestConnection = { viewModel.testConnection(it) },
-                        onReloadMockData = { viewModel.loadMockData(showFeedback = true) }
+                        onReloadMockData = reloadAllMockData
                     )
                 }
             }
